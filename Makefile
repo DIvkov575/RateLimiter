@@ -2,7 +2,13 @@ CXX := clang++
 CXXFLAGS := -std=c++20 -Wall -Wextra -O2 -Ilib
 LDFLAGS := -pthread
 
-.PHONY: all clean run test
+ifdef DEBUG
+	CXXFLAGS += -DDEBUG -g -O0
+endif
+
+TESTS := queue ratelimiter
+RUN := $(addprefix run-test/, $(TESTS)) 
+.PHONY: all clean run test $(RUN)
 
 all: main service
 
@@ -15,17 +21,23 @@ service: service.cpp $(wildcard lib/*.hpp)
 test_service: test_service.cpp
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
-test_queue: test/queue.cpp $(wildcard lib/*.hpp)
-	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
-test_ratelimiter: test/ratelimiter.cpp $(wildcard lib/*.hpp)
-	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
+# test/queue: test/queue.cpp $(wildcard lib/*.hpp)
+# 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
+#
+# test/ratelimiter: test/ratelimiter.cpp $(wildcard lib/*.hpp)
+# 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
+test/%: test/%.cpp $(wildcard lib/*.hpp)
+	$(CXX) $(CXXFLAGS) $< -o $@ && ./$@
 
-test: test_ratelimiter test_queue
-	./test_queue
-	# ./test_ratelimiter \
+$(RUN): run-test/%: test/%
+	./$<
+
+test: test/queue test/ratelimiter
+	./test/queue
+	./test/ratelimiter
 
 run: main
 	./main
 
 clean:
-	rm -f main service test_service test_ratelimiter
+	rm -f main service test_service test/queue test/ratelimiter

@@ -78,10 +78,19 @@ class TokenBucketSingle: RateLimiter {
     
     int request() {
       Clock::time_point now = clock.now();
-      tokens = std::max<double>(
+#ifdef DEBUG
+      std::cout 
+        << duration_cast<milliseconds>(now.time_since_epoch()).count() 
+        << duration_cast<milliseconds>(last_request.time_since_epoch()).count() 
+        << " " 
+        << tokens 
+        << std::endl;
+#endif
+      tokens = std::min<double>(
           size,
-          tokens + (static_cast<duration<double>>(now - last_request).count())*refill_rate
+          tokens + duration<double>(now - last_request).count()*refill_rate
       );
+      last_request = floor<seconds>(now);
       if (tokens > 0) {
         tokens -= 1;
         return 0;
@@ -112,7 +121,7 @@ class TokenBucketMulti: RateLimiter {
     last_request = clock.now();
     // const auto period = std::chrono::duration<double>(1.0 / static_cast<double>(refill_rate));
   }
-    
+
     int request() { // broken
       Clock::time_point now = clock.now();
       if (tokens > 0) {
@@ -120,12 +129,9 @@ class TokenBucketMulti: RateLimiter {
       }
       tokens = std::max<double>(
           size,
-          tokens + (static_cast<duration<double>>(now - last_request).count())*refill_rate
+          tokens + duration<double>(now - last_request).count()*refill_rate
       );
       return 0;
     }
 
 };
-
-
-
