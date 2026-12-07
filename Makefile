@@ -1,12 +1,12 @@
 CXX := clang++
-CXXFLAGS := -std=c++20 -Wall -Wextra -O2 -Ilib
+CXXFLAGS := -std=c++23 -Wall -Wextra -O2 -Ilib
 LDFLAGS := -pthread
 
 ifdef DEBUG
 	CXXFLAGS += -DDEBUG -g -O0
 endif
 
-TESTS := queue ratelimiter
+TESTS := queue ratelimiter consistent_hash
 RUN := $(addprefix run-test/, $(TESTS)) 
 .PHONY: all clean run test $(RUN)
 
@@ -32,12 +32,13 @@ test/%: test/%.cpp $(wildcard lib/*.hpp)
 $(RUN): run-test/%: test/%
 	./$<
 
-test: test/queue test/ratelimiter
+test: test/queue test/ratelimiter test/consistent_hash
 	./test/queue
 	./test/ratelimiter
+	./test/consistent_hash
 
 run: main
 	./main
 
 clean:
-	rm -f main service test_service test/queue test/ratelimiter
+	rm -rf main service test_service test/queue test/ratelimiter test/consistent_hash *.dSYM test/*.dSYM
