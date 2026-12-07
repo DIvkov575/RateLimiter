@@ -3,3 +3,8 @@
 main
 *.o
 service
+test_service
+test/queue
+test/ratelimiter
+test/consistent_hash
+*.dSYM

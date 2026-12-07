@@ -8,12 +8,31 @@
 #include "lib/queue.hpp"
 
 using MessageType = std::string;
+using Q = myqueue::NaiveQueue<MessageType>;
+
+
+
+class Consumer {
+
+};
+
+class Publisher {
+
+};
+
+
+
+
+
+
+
 
 int main() {
   Config cfg = Config::from_file("config.json");   // throws on bad config
 
-  myqueue::NaiveQueue<MessageType> queue;
-  Network<MessageType, myqueue::NaiveQueue<MessageType>> net(cfg, queue);
+
+  Q queue;
+  Network<MessageType, Q> net(cfg, queue);
   net.start_polling();
 
   while (true) {
