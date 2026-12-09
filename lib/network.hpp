@@ -21,6 +21,7 @@
 #include "logger.hpp"
 #include "queue.hpp"
 
+// add validation to ensure T is a superclass of Request
 template<typename T, std::derived_from<myqueue::Queue<T>> Qtype, typename Log = Logger>
 class Network {
   const Config cfg;
@@ -50,7 +51,7 @@ class Network {
     }
   }
 
-  void start_polling() {
+  void start_polling_thread() {
     polling_on = false;
     if (poll_thread.joinable()) poll_thread.join();
     polling_on = true;
@@ -113,16 +114,17 @@ class Network {
       if (!(fds[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
 
       char buf[1024];
-      ssize_t n = read(fd, buf, sizeof buf);
-      if (n > 0) {
-        msgs[fd] += std::string_view(buf, n);
-        continue;
+      while (size_t n = read(fd, buf, sizeof buf) > 0) {
+        msgs[fd].append(buf);
       }
 
-      message_queue.publish(std::move(msgs[fd]));
-      msgs.erase(fd);
-      close(fd);
-      fds.erase(fds.begin() + i);
+      if (msgs[fd].complete()) {
+        message_queue.publish(std::move(msgs[fd]));
+        msgs.erase(fd);
+        close(fd);
+        fds.erase(fds.begin() + i);
+
+      }
     }
     return 0;
   }
