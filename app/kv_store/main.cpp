@@ -69,6 +69,12 @@ class PathHandler {
 };
 
 
+struct PaxosState {
+
+};
+
+template<typename ClockT = SystemClock>
+requires std::derived_from<ClockT, Clock>
 class Service {
   Config cfg;
   Q queue;
@@ -77,12 +83,12 @@ class Service {
 
   // PAXOS methods ...
   // health check
-
   
   // default for leader
   // default for follower
 
   static void health_handler(MessageType msg) {
+    // send response
 
   }
 
@@ -96,8 +102,8 @@ class Service {
   net.start_polling_thread();
 
   PathHandler<MessageType> ph;
-  if (auto res = ph.register_handle("/health", health_handler); !res) { throw std::runtime_error(res.error()); }
-  // ph.register_handle("/paxos", health_handler).or_else([](auto res){throw std::runtime_error(res);});
+  unwrap(ph.register_handle("/health", health_handler));
+  unwrap(ph.register_handle("/paxos", health_handler));
 
   bool routing_on = true;
   std::thread router_thread = std::thread([this]() {
