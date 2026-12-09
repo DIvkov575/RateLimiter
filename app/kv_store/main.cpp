@@ -1,8 +1,12 @@
 
 #include <chrono>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <thread>
+#include <string_view>
+#include <ranges>
+#include <functional>
 
 #include "../lib.hpp"
 
@@ -11,22 +15,57 @@ using Q = myqueue::NaiveQueue<MessageType>;
 
 
 
+// single threaded class to route call path to correct function
+// static path handling, returns function corresponding to longest suffix
 template<typename msgT>
+requires std::derived_from<msgT, Request>
 class PathHandler {
-  class Node {
-    void * function = nullptr;
-    std::unordered_map<std::string, Node> children;
-  };
+  private:
+    using F = std::function<void(const msgT&)>;
 
-  void register_handle(std::string path, void * function_ptr) {
+    class Node {
+      F function = nullptr;
+      std::unordered_map<std::string, std::unique_ptr<Node>> children;
+    };
 
+    std::unique_ptr<Node> root;
 
-  }
+  public:
+    PathHandler(): root(std::make_unique<Node>()) {};
 
-  void * handle_path(std::string path, msgT msg);
+    std::expected<void, std::string> register_handle(std::string path, F f) {
+      Node& cur = *root;
+      
+      for (auto piece: path | std::views::split('/')) {
+        if (root.children.find(piece) == root.children.end()) {
+          root.children[piece] = std::make_unique<Node>();
+        }
+        cur = root.children[piece];
+      }
 
+      if (cur.function != nullptr) {
+        return std::unexpected(format("{} handle already registered", path));
+      } else {
+        cur.function = f;
+        return {};
+      }
+    }
 
+    // TODO: it might be good to indicate which hadnler/path was matched
+    std::expected<F, std::string> get(std::string path, msgT msg) {
+      Node& cur = *root;
+      
+      for (auto piece: path | std::views::split('/')) {
+        if (root.children.find(piece) == root.children.end()) { break; }
+        cur = root.children[piece];
+      }
 
+      if (cur.function != nullptr) {
+        return std::unexpected(format("no handler registered for path", path));
+      } else {
+        return cur.function;
+      }
+    }
 };
 
 
@@ -34,6 +73,7 @@ class Service {
   Config cfg;
   Q queue;
   Network<MessageType, Q> net;
+  Logger logger;
 
   // PAXOS methods ...
   // health check
@@ -42,13 +82,22 @@ class Service {
   // default for leader
   // default for follower
 
-  Service() {
-  cfg = Config::from_file("config.json");   // throws on bad config
-  net = Network<MessageType, Q>(cfg, queue);
+  static void health_handler(MessageType msg) {
+
+  }
+
+  public:
+  Service():
+    cfg(Config::from_file("config.json")),
+    queue(),
+    net(cfg, queue)
+  {
+
   net.start_polling_thread();
 
-  PathHandler ph;
-  ph.register_handle("");
+  PathHandler<MessageType> ph;
+  if (auto res = ph.register_handle("/health", health_handler); !res) { throw std::runtime_error(res.error()); }
+  // ph.register_handle("/paxos", health_handler).or_else([](auto res){throw std::runtime_error(res);});
 
   bool routing_on = true;
   std::thread router_thread = std::thread([this]() {

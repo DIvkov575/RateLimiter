@@ -4,6 +4,12 @@
 #include <iostream>
 #include <utility>
 
+
+class Logger {
+  public:
+  template<typename... Args>
+  void log(std::format_string<Args...> fmt, Args&&... args) = 0;
+};
 class Logger {
   public:
   template<typename... Args>

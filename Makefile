@@ -6,7 +6,7 @@ ifdef DEBUG
 	CXXFLAGS += -DDEBUG -g -O0
 endif
 
-TESTS := queue ratelimiter consistent_hash
+TESTS := queue ratelimiter consistent_hash http
 RUN := $(addprefix run-test/, $(TESTS)) 
 .PHONY: all clean run test $(RUN)
 
@@ -32,13 +32,14 @@ test/%: test/%.cpp $(wildcard lib/*.hpp)
 $(RUN): run-test/%: test/%
 	./$<
 
-test: test/queue test/ratelimiter test/consistent_hash
+test: test/queue test/ratelimiter test/consistent_hash test/http
 	./test/queue
 	./test/ratelimiter
 	./test/consistent_hash
+	./test/http
 
 run: main
 	./main
 
 clean:
-	rm -rf main service test_service test/queue test/ratelimiter test/consistent_hash *.dSYM test/*.dSYM
+	rm -rf main service test_service test/queue test/ratelimiter test/consistent_hash test/http *.dSYM test/*.dSYM

@@ -20,9 +20,11 @@
 #include "config.hpp"
 #include "logger.hpp"
 #include "queue.hpp"
+#include "http.hpp"
 
 // add validation to ensure T is a superclass of Request
 template<typename T, std::derived_from<myqueue::Queue<T>> Qtype, typename Log = Logger>
+requires std::derived_from<T, Request>
 class Network {
   const Config cfg;
   std::unordered_map<int, T> msgs;
@@ -119,11 +121,10 @@ class Network {
       }
 
       if (msgs[fd].complete()) {
-        message_queue.publish(std::move(msgs[fd]));
+        message_queue.publish(std::move(msgs[fd])); 
         msgs.erase(fd);
         close(fd);
         fds.erase(fds.begin() + i);
-
       }
     }
     return 0;

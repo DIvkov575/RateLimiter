@@ -1,110 +1,156 @@
-
 // HTTP 1.0 basic serde implementation
 #pragma once
 
-#include<string>
-#include <variant>
+#include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
 #include <optional>
+#include <sstream>
+#include <string>
 #include <string_view>
 #include <unordered_map>
+#include <variant>
 
-
-
-
+#include "http_response.hpp"
 
 namespace method {
-  class POST {};
-  class GET {};
-  class OTHER {
+  struct POST {};
+  struct GET {};
+  struct OTHER {
     std::string data;
-    OTHER(std::string _data): data(_data) {};
   };
   using Method = std::variant<POST, GET, OTHER>;
-  
-  auto from = [](std::string sv) -> Method{
-    if (sv == "POST") {
-      return method::POST;
-    } else if (sv == "GET") {
-      return method::POST;
-    } else {
-      return method::OTHER(sv);
-    }
-  };
-};
 
+  inline std::string to_string(const Method& m) {
+    if (std::holds_alternative<POST>(m)) return "POST";
+    if (std::holds_alternative<GET>(m)) return "GET";
+    return std::get<OTHER>(m).data;
+  }
 
-
+  inline Method from(const std::string& sv) {
+    if (sv == "POST") return POST{};
+    if (sv == "GET") return GET{};
+    return OTHER{sv};
+  }
+}
 
 class Request {
-  method::Method method;
-  std::string request_uri;
-  std::string http_version;
+ public:
+  static constexpr size_t MAX_LINE = 8192;
+  static constexpr size_t MAX_HEADERS = 100;
+  static constexpr size_t MAX_BODY = 1 << 20;
 
-  std::unordered_map<std::string, std::string> headers;
+ private:
+  enum Section { REQUEST_LINE, HEADERS, BODY, DONE };
 
-  size_t bytes = 0;
-  size_t section = 0;
-  std::string buffer;
-  public:
+  method::Method method_ = method::OTHER{};
+  std::string request_uri_;
+  std::string http_version_;
+  std::unordered_map<std::string, std::string> headers_;
+  std::string body_;
 
+  size_t content_length_ = 0;
+  Section section_ = REQUEST_LINE;
+  std::string buffer_;
 
-  std::optional<std::string> take_line(std::string& buf) {
+  static std::optional<std::string> take_line(std::string& buf) {
     size_t pos = buf.find('\n');
     if (pos == std::string::npos) return std::nullopt;
-
     std::string line = buf.substr(0, pos);
-    buf.erase(0, pos+1);
+    buf.erase(0, pos + 1);
+    if (!line.empty() && line.back() == '\r') line.pop_back();
     return line;
   }
 
+  static std::string lower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+  }
 
+  static std::string trim(std::string s) {
+    size_t a = s.find_first_not_of(" \t");
+    if (a == std::string::npos) return "";
+    size_t b = s.find_last_not_of(" \t");
+    return s.substr(a, b - a + 1);
+  }
 
-  int append(std::string m) {
-    buffer += m;
+ public:
+  // Feed bytes. Returns 0 on success, -1 on malformed input.
+  int append(const std::string& m) {
+    if (section_ == DONE) return m.empty() ? 0 : -1;
+    buffer_ += m;
 
-    if (section == 3) {
-      if bytes
-
-    }
-
-
-    std::string line;
-    while (line = take_line(buffer)) {
-      if (section == 0) {
-        if (line == std::nullopt) {
-          return -1;
-        }
-        method = method::from(line)
-      } else if (section == 1) {
-        if (line == std::nullopt) {
-          return -1;
-        } else if (line == "") { // break between 
-          ++section;
-          continue;
-        }
-
-        size_t pos = line.find(":");
-        headers[line.substr(0, pos)] = std::move(line.substr(pos+1)); // 2nd param?
+    while (section_ != DONE) {
+      if (section_ == BODY) {
+        if (buffer_.size() < content_length_) return 0;
+        body_ = buffer_.substr(0, content_length_);
+        buffer_.erase(0, content_length_);
+        section_ = DONE;
+        break;
       }
 
+      auto line = take_line(buffer_);
+      if (!line) return buffer_.size() > MAX_LINE ? -1 : 0;
+      if (line->size() > MAX_LINE) return -1;
 
+      if (section_ == REQUEST_LINE) {
+        std::istringstream ss(*line);
+        std::string m_str;
+        std::string extra;
+        if (!(ss >> m_str >> request_uri_ >> http_version_) || (ss >> extra)) return -1;
+        if (http_version_.rfind("HTTP/", 0) != 0) return -1;
+        method_ = method::from(m_str);
+        section_ = HEADERS;
+      } else if (section_ == HEADERS) {
+        if (line->empty()) {
+          section_ = content_length_ > 0 ? BODY : DONE;
+          continue;
+        }
+        size_t pos = line->find(':');
+        if (pos == std::string::npos) return -1;
+        std::string key = lower(trim(line->substr(0, pos)));
+        std::string val = trim(line->substr(pos + 1));
+        if (key.empty() || headers_.size() >= MAX_HEADERS) return -1;
+        if (key == "content-length") {
+          if (val.empty() || val.find_first_not_of("0123456789") != std::string::npos) return -1;
+          errno = 0;
+          unsigned long n = std::strtoul(val.c_str(), nullptr, 10);
+          if (errno != 0 || n > MAX_BODY) return -1;
+          content_length_ = n;
+        }
+        headers_[key] = val;
+      }
     }
+    return 0;
   }
 
+  // Serialize back to wire format. Headers are emitted lowercase.
+  std::string to_string() const {
+    std::string out = method::to_string(method_) + " " + request_uri_ + " " + http_version_ + "\r\n";
+    for (const auto& [k, v] : headers_) out += k + ": " + v + "\r\n";
+    out += "\r\n" + body_;
+    return out;
+  }
 
-  bool complete() {
-    return section == 4;
+  // Path without query string.
+  std::string path() const { return request_uri_.substr(0, request_uri_.find('?')); }
+
+  // Query string without the leading '?', empty if none.
+  std::string query() const {
+    size_t p = request_uri_.find('?');
+    return p == std::string::npos ? "" : request_uri_.substr(p + 1);
+  }
+
+  bool complete() const { return section_ == DONE; }
+
+  const method::Method& method() const { return method_; }
+  const std::string& uri() const { return request_uri_; }
+  const std::string& version() const { return http_version_; }
+  const std::string& body() const { return body_; }
+  std::optional<std::string> header(const std::string& k) const {
+    auto it = headers_.find(lower(k));
+    if (it == headers_.end()) return std::nullopt;
+    return it->second;
   }
 };
-
-
-
-class Response {
-
-  Response status200() {
-
-  }
-  
-  
-};
-

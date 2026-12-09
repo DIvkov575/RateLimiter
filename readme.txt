@@ -1,8 +1,18 @@
 
 PQ
 - http 1.0
+- request parsing / trie
+  - function registratino n shi
 - broadcast queue
+- paxos implementation
+  - health checks
+  - follower/leader identity & nomination
+- forwarding udpates to leader and recieving truth
+- KV client library
 
+- benchmark
+- IO_uring
+- Huge page allocator
 
 
 Work
@@ -24,11 +34,7 @@ Work
 
 
 TODO/Q
-- are there default move constructors ie will response type move automatically
 - io_uring directly into buffer
 - how paxos
-- inheret from multiple classes?
-- will http request contain domain as well in path?
-- how to call parent constructor
 
 
