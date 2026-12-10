@@ -9,3 +9,4 @@
 #include "lib/ratelimiter.hpp"
 #include "lib/http.hpp"
 #include "lib/util.hpp"
+#include "lib/path_handler.hpp"

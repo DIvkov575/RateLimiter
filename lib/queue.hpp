@@ -48,7 +48,6 @@ class NaiveQueue : public Queue<T> {
   }
 };
 
-}
 
 template<typename T, size_t  N>
 class SPSCQueue : public myqueue::Queue<T> {
@@ -137,6 +136,7 @@ class BroadcastQueue: public myqueue::Queue<T> {
   public:
   BroadcastQueue() {
     throw std::logic_error("not implemented");
+
     for (size_t i = 0; i < N; ++i) {
       arr[i].first = i+1;
     }
@@ -184,7 +184,8 @@ class BroadcastQueue: public myqueue::Queue<T> {
   std::optional<T> consume() override { return try_consume(0); }
 
   std::optional<T> try_consume(size_t c) {
-    if 
-  }
+  };
 
 };
+
+}
