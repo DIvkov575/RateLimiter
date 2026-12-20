@@ -15,7 +15,7 @@ using RequestType = Request;
 
 template<
   std::derived_from<Clock> ClockT = SystemClock,
-  std::derived_from<myqueue::Queue<RequestType>> Q = myqueue::SPSCQueue<RequestType, 128>,
+  std::derived_from<myqueue::Queue<Connection<RequestType>>> Q = myqueue::SPSCQueue<Connection<RequestType>, 128>,
   std::derived_from<Network<RequestType, Q>> NetworkT = Network<RequestType, Q>
 >
 class BaseService {

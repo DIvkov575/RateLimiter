@@ -13,7 +13,8 @@ struct RateLimit {
   int window_ms = 60000;
 };
 
-struct Config {
+class Config {
+  public:
   int port = 8080;
   std::vector<std::string> downstream;
   RateLimit rate_limit;
@@ -38,4 +39,6 @@ struct Config {
     }
     return c;
   }
+
+  static Config init() { from_file("config.json"); }
 };
