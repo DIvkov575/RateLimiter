@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -35,7 +36,69 @@ namespace method {
   }
 }
 
+namespace http_detail {
+  inline std::string lower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+  }
+
+  inline std::string trim(std::string s) {
+    size_t a = s.find_first_not_of(" \t");
+    if (a == std::string::npos) return "";
+    size_t b = s.find_last_not_of(" \t");
+    return s.substr(a, b - a + 1);
+  }
+}
+
 class Request {
+ public:
+  using Headers = std::unordered_map<std::string, std::string>;
+
+ private:
+  method::Method method_ = method::OTHER{};
+  std::string request_uri_;
+  std::string http_version_ = "HTTP/1.0";
+  Headers headers_;
+  std::string body_;
+
+ public:
+  Request() = default;
+  Request(method::Method m, std::string uri, Headers headers = {}, std::string body = "",
+          std::string version = "HTTP/1.0")
+      : method_(std::move(m)), request_uri_(std::move(uri)), http_version_(std::move(version)),
+        body_(std::move(body)) {
+    for (auto& [k, v] : headers) headers_[http_detail::lower(k)] = std::move(v);
+  }
+
+  std::string to_string() const {
+    std::string out = method::to_string(method_) + " " + request_uri_ + " " + http_version_ + "\r\n";
+    for (const auto& [k, v] : headers_) out += k + ": " + v + "\r\n";
+    if (!body_.empty() && !headers_.contains("content-length"))
+      out += "content-length: " + std::to_string(body_.size()) + "\r\n";
+    out += "\r\n" + body_;
+    return out;
+  }
+
+  std::string path() const { return request_uri_.substr(0, request_uri_.find('?')); }
+
+  std::string query() const {
+    size_t p = request_uri_.find('?');
+    return p == std::string::npos ? "" : request_uri_.substr(p + 1);
+  }
+
+  const method::Method& method() const { return method_; }
+  const std::string& uri() const { return request_uri_; }
+  const std::string& version() const { return http_version_; }
+  const std::string& body() const { return body_; }
+  std::optional<std::string> header(const std::string& k) const {
+    auto it = headers_.find(http_detail::lower(k));
+    if (it == headers_.end()) return std::nullopt;
+    return it->second;
+  }
+};
+
+
+class RequestFactory {
  public:
   static constexpr size_t MAX_LINE = 8192;
   static constexpr size_t MAX_HEADERS = 100;
@@ -47,7 +110,7 @@ class Request {
   method::Method method_ = method::OTHER{};
   std::string request_uri_;
   std::string http_version_;
-  std::unordered_map<std::string, std::string> headers_;
+  Request::Headers headers_;
   std::string body_;
 
   size_t content_length_ = 0;
@@ -63,19 +126,14 @@ class Request {
     return line;
   }
 
-  static std::string lower(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
-    return s;
-  }
-
-  static std::string trim(std::string s) {
-    size_t a = s.find_first_not_of(" \t");
-    if (a == std::string::npos) return "";
-    size_t b = s.find_last_not_of(" \t");
-    return s.substr(a, b - a + 1);
-  }
-
  public:
+  // Whole message at once. nullopt if malformed or incomplete.
+  static std::optional<Request> parse(const std::string& message) {
+    RequestFactory f;
+    if (f.append(message) != 0 || !f.complete()) return std::nullopt;
+    return f.build();
+  }
+
   // Feed bytes. Returns 0 on success, -1 on malformed input.
   int append(const std::string& m) {
     if (section_ == DONE) return m.empty() ? 0 : -1;
@@ -109,8 +167,8 @@ class Request {
         }
         size_t pos = line->find(':');
         if (pos == std::string::npos) return -1;
-        std::string key = lower(trim(line->substr(0, pos)));
-        std::string val = trim(line->substr(pos + 1));
+        std::string key = http_detail::lower(http_detail::trim(line->substr(0, pos)));
+        std::string val = http_detail::trim(line->substr(pos + 1));
         if (key.empty() || headers_.size() >= MAX_HEADERS) return -1;
         if (key == "content-length") {
           if (val.empty() || val.find_first_not_of("0123456789") != std::string::npos) return -1;
@@ -125,32 +183,14 @@ class Request {
     return 0;
   }
 
-  // Serialize back to wire format. Headers are emitted lowercase.
-  std::string to_string() const {
-    std::string out = method::to_string(method_) + " " + request_uri_ + " " + http_version_ + "\r\n";
-    for (const auto& [k, v] : headers_) out += k + ": " + v + "\r\n";
-    out += "\r\n" + body_;
-    return out;
-  }
-
-  // Path without query string.
-  std::string path() const { return request_uri_.substr(0, request_uri_.find('?')); }
-
-  // Query string without the leading '?', empty if none.
-  std::string query() const {
-    size_t p = request_uri_.find('?');
-    return p == std::string::npos ? "" : request_uri_.substr(p + 1);
-  }
-
   bool complete() const { return section_ == DONE; }
 
-  const method::Method& method() const { return method_; }
-  const std::string& uri() const { return request_uri_; }
-  const std::string& version() const { return http_version_; }
-  const std::string& body() const { return body_; }
-  std::optional<std::string> header(const std::string& k) const {
-    auto it = headers_.find(lower(k));
-    if (it == headers_.end()) return std::nullopt;
-    return it->second;
+  // Take the finished Request. The factory resets and can be reused.
+  Request build() {
+    if (!complete()) throw std::logic_error("RequestFactory::build before complete");
+    Request r(std::move(method_), std::move(request_uri_), std::move(headers_), std::move(body_),
+              std::move(http_version_));
+    *this = RequestFactory{};
+    return r;
   }
 };

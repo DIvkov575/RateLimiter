@@ -4,7 +4,7 @@
 
 
 class PubsubConfig: public Config {
-
+  public:
   class ClientRepr {
     public:
     bool is_producer = true;
@@ -23,6 +23,6 @@ class PubsubConfig: public Config {
   std::vector<ClientRepr> consumers;
 
 
-  public:
   PubsubConfig() = default;
+  PubsubConfig(Config base): Config(std::move(base)) {}
 };

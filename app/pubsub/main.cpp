@@ -87,46 +87,9 @@ std::derived_from<Config> ConfigT = Config
 >
 class Client {
   public:
-  
   ConfigT config;
 
-
-  Client() {
-    config.init();
-
-  }
-
-  Fd get_fd(Endpoint ep) {
-    Fd fd;
-
-    addrinfo hints{}, *res;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family   = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-
-    int err = getaddrinfo(ep.host, std::to_string(ep.port).c_str(), &hints, &res);
-    if (err != 0) {
-        fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(err));
-      throw std::runtime_error("cannot create client (get addr info)");
-    }
-
-    for (addrinfo *p = res; p; p = p->ai_next) {
-        fd = Fd(socket(p->ai_family, p->ai_socktype, p->ai_protocol));
-        if (fd.invalid()) continue;
-        if (connect(fd.get(), p->ai_addr, p->ai_addrlen) == 0) break;
-        close(fd.get());
-        fd = Fd();
-    }
-    freeaddrinfo(res);
-
-    if (fd.invalid()) {
-      fprintf(stderr, "[%s:%d] connect failed\n", __FILE__, __LINE__);
-      throw std::runtime_error("cannot create client");
-    }
-
-    return fd;
-  }
-
+  Client(): config(Config::from_file("config.json")) {}
 };
 
 
@@ -134,20 +97,20 @@ template<
 std::derived_from<Clock> ClockT = SystemClock,
 typename T = std::string
 >
-class Producer: Client<ConfigT = PubsubConfig> {
-  PubsubWorker config;
+class Producer: public Client<ClockT, PubsubConfig> {
+  public:
+  Producer() = default;
 
-  Producer() {
+  void publish(const std::string& topic, const std::string& order_key, const std::string& body) {
+    const auto& nodes = this->config.downstream;
+    if (nodes.empty()) throw std::runtime_error("no downstream nodes configured");
+    Endpoint ep(nodes[myhash::fnv1a_string(order_key) % nodes.size()]);
 
+    Request req(method::POST{}, "/" + topic,
+                {{"Host", ep.host}, {"X-Order-Key", order_key}}, body);
 
+    send_all(connect_to(ep.host, ep.port), req.to_string());
   }
-
-  void publish(std::string str) {
-
-
-
-  }
-
 };
 
 int main() {

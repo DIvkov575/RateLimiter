@@ -40,10 +40,15 @@ class Endpoint {
 
 // add validation to ensure T is a superclass of Request
 template<typename T, std::derived_from<myqueue::Queue<Connection<T>>> Qtype, typename Log = Logger>
-requires std::derived_from<T, Request>
+requires std::derived_from<T, Request> && std::constructible_from<T, Request>
 class Network {
+  struct Pending {
+    Fd fd;
+    RequestFactory factory;
+  };
+
   const Config cfg;
-  std::unordered_map<int, Connection<T>> conns;
+  std::unordered_map<int, Pending> conns;
   std::vector<pollfd> fds;
   Fd lds;
   Qtype& message_queue;
@@ -119,7 +124,7 @@ class Network {
       int fd = accept(fds[0].fd, nullptr, nullptr);
       if (fd >= 0) {
         fds.push_back({fd, POLLIN, 0});
-        conns.emplace(fd, Connection<T>{Fd(fd), T{}});
+        conns.emplace(fd, Pending{Fd(fd), RequestFactory{}});
         logger.log("client {} connected ({} total)", fd, fds.size() - 1);
       }
     }
@@ -128,13 +133,21 @@ class Network {
       int fd = fds[i].fd;
       if (!(fds[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
 
+      Pending& c = conns.at(fd);
       char buf[1024];
-      while (size_t n = read(fd, buf, sizeof buf) > 0) {
-        conns[fd].req.append(buf);
+      ssize_t n;
+      bool bad = false;
+      while ((n = recv(fd, buf, sizeof buf, MSG_DONTWAIT)) > 0) {
+        if (c.factory.append(std::string(buf, n)) < 0) { bad = true; break; }
       }
 
-      if (conns[fd].req.complete()) {
-        message_queue.publish(std::move(conns[fd]));
+      if (c.factory.complete()) {
+        // The Fd moves into the queue item, so it stays open for the reply.
+        // If publish fails the item is not consumed, and the temporary closes it.
+        message_queue.publish(Connection<T>{std::move(c.fd), T(c.factory.build())});
+        conns.erase(fd);
+        fds.erase(fds.begin() + i);
+      } else if (bad || n == 0) {   // malformed, or client closed early
         conns.erase(fd);
         fds.erase(fds.begin() + i);
       }
