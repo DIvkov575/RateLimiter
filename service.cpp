@@ -3,9 +3,7 @@
 #include <string>
 #include <thread>
 
-#include "lib/config.hpp"
-#include "lib/network.hpp"
-#include "lib/queue.hpp"
+#include "lib.hpp"
 
 using MessageType = std::string;
 using Q = myqueue::NaiveQueue<MessageType>;

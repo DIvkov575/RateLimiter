@@ -63,10 +63,17 @@ class Request {
 
  public:
   Request() = default;
-  Request(method::Method m, std::string uri, Headers headers = {}, std::string body = "",
-          std::string version = "HTTP/1.0")
-      : method_(std::move(m)), request_uri_(std::move(uri)), http_version_(std::move(version)),
-        body_(std::move(body)) {
+  Request(
+      method::Method m,
+      std::string uri,
+      Headers headers = {},
+      std::string body = "",
+      std::string version = "HTTP/1.0"
+      ):
+      method_(std::move(m)),
+      request_uri_(std::move(uri)),
+      http_version_(std::move(version)),
+      body_(std::move(body)) {
     for (auto& [k, v] : headers) headers_[http_detail::lower(k)] = std::move(v);
   }
 
@@ -80,11 +87,6 @@ class Request {
   }
 
   std::string path() const { return request_uri_.substr(0, request_uri_.find('?')); }
-
-  std::string query() const {
-    size_t p = request_uri_.find('?');
-    return p == std::string::npos ? "" : request_uri_.substr(p + 1);
-  }
 
   const method::Method& method() const { return method_; }
   const std::string& uri() const { return request_uri_; }
@@ -127,14 +129,31 @@ class RequestFactory {
   }
 
  public:
-  // Whole message at once. nullopt if malformed or incomplete.
+  RequestFactory set_body(std::string body) {
+    body_ = std::move(body);
+    return *this;
+  }
+  RequestFactory set_header(std::string key, std::string value) {
+    headers_[std::move(key)] = std::move(value);
+    return *this;
+  }
+  RequestFactory set_uri(std::string uri) {
+    request_uri_ = std::move(uri);
+    return *this;
+  }
+  RequestFactory set_method(method::Method method) {
+    method_ = std::move(method);
+    return *this;
+  }
+
+
+
   static std::optional<Request> parse(const std::string& message) {
     RequestFactory f;
     if (f.append(message) != 0 || !f.complete()) return std::nullopt;
     return f.build();
   }
 
-  // Feed bytes. Returns 0 on success, -1 on malformed input.
   int append(const std::string& m) {
     if (section_ == DONE) return m.empty() ? 0 : -1;
     buffer_ += m;
@@ -185,7 +204,6 @@ class RequestFactory {
 
   bool complete() const { return section_ == DONE; }
 
-  // Take the finished Request. The factory resets and can be reused.
   Request build() {
     if (!complete()) throw std::logic_error("RequestFactory::build before complete");
     Request r(std::move(method_), std::move(request_uri_), std::move(headers_), std::move(body_),

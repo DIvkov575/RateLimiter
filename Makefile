@@ -15,18 +15,18 @@ all: main service
 main: main.cpp
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
-service: service.cpp $(wildcard lib/*.hpp)
+service: service.cpp $(wildcard lib/*.hpp lib/*/*.hpp)
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
 test_service: test_service.cpp
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 
-# test/queue: test/queue.cpp $(wildcard lib/*.hpp)
+# test/queue: test/queue.cpp $(wildcard lib/*.hpp lib/*/*.hpp)
 # 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
 #
-# test/ratelimiter: test/ratelimiter.cpp $(wildcard lib/*.hpp)
+# test/ratelimiter: test/ratelimiter.cpp $(wildcard lib/*.hpp lib/*/*.hpp)
 # 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
-test/%: test/%.cpp $(wildcard lib/*.hpp)
+test/%: test/%.cpp $(wildcard lib/*.hpp lib/*/*.hpp)
 	$(CXX) $(CXXFLAGS) $< -o $@ && ./$@
 
 $(RUN): run-test/%: test/%

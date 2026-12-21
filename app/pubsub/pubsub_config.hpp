@@ -2,7 +2,9 @@
 
 #include "../lib.hpp"
 
-
+template<
+typename keyT = std::string
+>
 class PubsubConfig: public Config {
   public:
   class ClientRepr {
@@ -18,7 +20,7 @@ class PubsubConfig: public Config {
   };
 
   std::vector<Endpoint> workers;
-  std::unordered_map<uint64_t, Endpoint> kte; // maps order_by key -> shard/endpoint
+  std::unordered_map<keyT, Endpoint> kte; // maps order_by key -> shard/endpoint
   std::vector<ClientRepr> producers;
   std::vector<ClientRepr> consumers;
 

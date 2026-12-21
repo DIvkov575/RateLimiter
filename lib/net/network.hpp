@@ -18,7 +18,7 @@
 #include <unistd.h>
 
 
-#include "../lib.hpp"
+#include "../../lib.hpp"
 
 class Endpoint {
   public:
@@ -142,8 +142,6 @@ class Network {
       }
 
       if (c.factory.complete()) {
-        // The Fd moves into the queue item, so it stays open for the reply.
-        // If publish fails the item is not consumed, and the temporary closes it.
         message_queue.publish(Connection<T>{std::move(c.fd), T(c.factory.build())});
         conns.erase(fd);
         fds.erase(fds.begin() + i);

@@ -5,40 +5,54 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 #include "json.hpp"
 
-struct RateLimit {
-  int requests  = 100;
-  int window_ms = 60000;
-};
 
 class Config {
   public:
-  int port = 8080;
-  std::vector<std::string> downstream;
-  RateLimit rate_limit;
+  // std::unordered_map<std::string,std::string> properties;
+  json::Value raw;
+
+  Config() = default;
+  Config(json::Value&& js) {
+    raw = std::move(js);
+  }
+
 
   static Config from_file(const std::string& path) {
     std::ifstream f(path);
     if (!f) throw std::runtime_error("cannot open " + path);
-    json::Value j = json::parse({std::istreambuf_iterator<char>(f), {}});
-
-    auto num = [](const json::Value& o, const char* k, int def) {
-      return o.contains(k) ? static_cast<int>(o[k].as<double>()) : def;
-    };
-
-    Config c;
-    c.port = num(j, "port", c.port);
-    if (j.contains("downstream"))
-      for (const auto& d : j["downstream"].as<json::Array>())
-        c.downstream.push_back(d.as<std::string>());
-    if (j.contains("rate_limit")) {
-      const auto& rl = j["rate_limit"];
-      c.rate_limit = {num(rl, "requests", c.rate_limit.requests), num(rl, "window_ms", c.rate_limit.window_ms)};
-    }
-    return c;
+    Config(json::parse({std::istreambuf_iterator<char>(f), {}}));
   }
-
   static Config init() { from_file("config.json"); }
 };
+
+class BaseServiceConfig: public Config {
+  public:
+  uint16_t port = 8080;
+
+  BaseServiceConfig() = default;
+  BaseServiceConfig(json::Value&& js) {
+    raw = std::move(js);
+    port = stoi(raw[port].as());
+  }
+
+};
+
+// struct Value;
+// using Array  = std::vector<Value>;
+//
+// class Value {
+//   std::variant<std::string, Array, uint64_t> val;
+//
+//   const Value& operator[](const std::string& k) const { return as<Object>().at(k); }
+//   bool contains(const std::string& k) const { return std::holds_alternative<Object>(v) && as<Object>().count(k); }
+// };
+//
+//
+// class Config {
+//   public:
+//   std::unordered_map<
+// }
