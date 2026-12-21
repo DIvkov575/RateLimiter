@@ -1,6 +1,9 @@
 #pragma once
 
 #include <format>
+#include <fstream>
+#include <memory>
+#include <string>
 #include <iostream>
 #include <istream>
 #include <utility>
@@ -26,24 +29,21 @@ class CoutLogger: Logger {
 
  
 class STFileLogger: Logger {
-  static std::unordered_map<std::string, STFileLogger> loggers;
-  // TODO: is unordered_map mulitthreaded?
-
-  STFileLogger(std::ofstream _out): out(_out) {};
+  static inline std::unordered_map<std::string, std::shared_ptr<STFileLogger>> loggers;
   std::ofstream out;
 
-  public:
+  explicit STFileLogger(const std::string& path): out(path) {}
 
-    static STFileLogger new(std::string path) { // TODO: wtf is going on here
-      if (STFILELogger::loggers.find(path) == STFILELogger.loggers.end()) {
-        loggers[path] = STFILELogger(ofstream(path));
-      }
-      return loggers[path];
+  public:
+    static STFileLogger& create(const std::string& path) {
+      auto& slot = loggers[path];
+      if (!slot) slot = std::shared_ptr<STFileLogger>(new STFileLogger(path));
+      return *slot;
     }
 
     template<typename... Args>
     void log(std::format_string<Args...> fmt, Args&&... args) {
-      out << std::format(fmt, std::forward<Args>(args)...) << '\n'
+      out << std::format(fmt, std::forward<Args>(args)...) << '\n';
     }
 
 };
@@ -59,10 +59,8 @@ class MTFileLogger: Logger {
     template<typename... Args>
     void log(std::format_string<Args...> fmt, Args&&... args) {
       std::lock_guard<std::mutex> guard(mtx);
-      out << std::format(fmt, std::forward<Args>(args)...) << '\n'
+      out << std::format(fmt, std::forward<Args>(args)...) << '\n';
     }
 
 };
-
-
 

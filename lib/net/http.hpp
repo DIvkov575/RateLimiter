@@ -88,6 +88,11 @@ class Request {
 
   std::string path() const { return request_uri_.substr(0, request_uri_.find('?')); }
 
+  std::string query() const {
+    size_t p = request_uri_.find('?');
+    return p == std::string::npos ? "" : request_uri_.substr(p + 1);
+  }
+
   const method::Method& method() const { return method_; }
   const std::string& uri() const { return request_uri_; }
   const std::string& version() const { return http_version_; }

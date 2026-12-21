@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -24,9 +25,9 @@ class Config {
   static Config from_file(const std::string& path) {
     std::ifstream f(path);
     if (!f) throw std::runtime_error("cannot open " + path);
-    Config(json::parse({std::istreambuf_iterator<char>(f), {}}));
+    return Config(json::parse({std::istreambuf_iterator<char>(f), {}}));
   }
-  static Config init() { from_file("config.json"); }
+  static Config init() { return from_file("config.json"); }
 };
 
 class BaseServiceConfig: public Config {
@@ -36,7 +37,11 @@ class BaseServiceConfig: public Config {
   BaseServiceConfig() = default;
   BaseServiceConfig(json::Value&& js) {
     raw = std::move(js);
-    port = stoi(raw[port].as());
+    if (raw.contains("port")) port = static_cast<uint16_t>(raw["port"].as<double>());
+  }
+
+  static BaseServiceConfig from_file(const std::string& path) {
+    return BaseServiceConfig(std::move(Config::from_file(path).raw));
   }
 
 };

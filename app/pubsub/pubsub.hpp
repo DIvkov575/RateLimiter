@@ -1,3 +1,4 @@
+#pragma once
 // - topic
 // - order_by key
 
@@ -27,25 +28,25 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include "../lib.hpp"
-#include "../../lib/services/services.hpp"
+#include "../../lib.hpp"
+// #include "../../lib/services/services.hpp"
 #include "pubsub_config.hpp"
 
 
-class PubsubWorker: public BaseService<PubsubConfig<>> {
-  public:
-  PubsubWorker():
-    BaseService<PubsubConfig<>>(PubsubConfig(Config::from_file("config.json")))
-  {}
-};
-
-
-class Pubsub {
-  PubsubConfig<> config;
-  public:
-  Pubsub() { }
-};
-
+// class PubsubWorker: public BaseService<PubsubConfig<>> {
+//   public:
+//   PubsubWorker():
+//     BaseService<PubsubConfig<>>(PubsubConfig(Config::from_file("config.json")))
+//   {}
+// };
+//
+//
+// class Pubsub {
+//   PubsubConfig<> config;
+//   public:
+//   Pubsub() { }
+// };
+//
 
 
 
@@ -116,49 +117,45 @@ class Client {
 };
 
 
-template<
-  std::derived_from<Clock> ClockT = SystemClock,
-  typename Orderby_key_T = std::string,
-  typename T = std::string
->
-class Producer: 
-  public Client<ClockT, PubsubConfig<Orderby_key_T>> 
-{
-  public:
-  Producer() = default;
-  void publish(const std::string& message, const Orderby_key_T& order_key) {
-    Endpoint ep = this->config.kte[order_key];
-    Response res = send(
-        ep,
-        "pubsub/publish/"
-        "test message",
-        {"Order_key", to_string(order_key)}
-    );
-  }
-};
+// template<
+//   std::derived_from<Clock> ClockT = SystemClock,
+//   typename Orderby_key_T = std::string,
+//   typename T = std::string
+// >
+// class Producer: 
+//   public Client<ClockT, PubsubConfig<Orderby_key_T>> 
+// {
+//   public:
+//   Producer() = default;
+//   void publish(const std::string& message, const Orderby_key_T& order_key) {
+//     Endpoint ep = this->config.kte[order_key];
+//     Response res = send(
+//         ep,
+//         "pubsub/publish/"
+//         "test message",
+//         {"Order_key", to_string(order_key)}
+//     );
+//   }
+// };
+//
 
-
-template<
-  std::derived_from<Clock> ClockT = SystemClock,
-  typename Orderby_key_T = std::string,
-  typename T = std::string
->
-class Consumer: 
-  public Client<ClockT, PubsubConfig<Orderby_key_T>> 
-{
-  public:
-  Consumer() = default;
-  void consume(const std::string& message, const Orderby_key_T& order_key) {
-    Endpoint ep = this->config.kte[order_key];
-    Reponse res = send(
-        ep,
-        "pubsub/consume/"
-        ""
-    );
-  }
-};
-
-int main() {
-
-
-}
+// template<
+//   std::derived_from<Clock> ClockT = SystemClock,
+//   typename Orderby_key_T = std::string,
+//   typename T = std::string
+// >
+// class Consumer: 
+//   public Client<ClockT, PubsubConfig<Orderby_key_T>> 
+// {
+//   public:
+//   Consumer() = default;
+//   void consume(const std::string& message, const Orderby_key_T& order_key) {
+//     Endpoint ep = this->config.kte[order_key];
+//     Reponse res = send(
+//         ep,
+//         "pubsub/consume/"
+//         ""
+//     );
+//   }
+// };
+//

@@ -39,7 +39,7 @@ class Endpoint {
 
 
 // add validation to ensure T is a superclass of Request
-template<typename T, std::derived_from<myqueue::Queue<Connection<T>>> Qtype, typename Log = Logger>
+template<typename T, std::derived_from<myqueue::Queue<Connection<T>>> Qtype, typename Log = CoutLogger>
 requires std::derived_from<T, Request> && std::constructible_from<T, Request>
 class Network {
   struct Pending {
@@ -47,7 +47,7 @@ class Network {
     RequestFactory factory;
   };
 
-  const Config cfg;
+  const BaseServiceConfig cfg;
   std::unordered_map<int, Pending> conns;
   std::vector<pollfd> fds;
   Fd lds;
@@ -59,7 +59,7 @@ class Network {
 
   public:
 
-  Network(const Config& _cfg, Qtype& _msg_queue):
+  Network(const BaseServiceConfig& _cfg, Qtype& _msg_queue):
     cfg(_cfg),
     message_queue(_msg_queue)
   {

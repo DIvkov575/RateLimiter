@@ -5,37 +5,19 @@
 
 #include "lib.hpp"
 
-using MessageType = std::string;
-using Q = myqueue::NaiveQueue<MessageType>;
-
-
-
-class Consumer {
-
-};
-
-class Publisher {
-
-};
-
-
-
-
-
-
-
+using Q = myqueue::NaiveQueue<Connection<Request>>;
 
 int main() {
-  Config cfg = Config::from_file("config.json");   // throws on bad config
-
+  BaseServiceConfig cfg = BaseServiceConfig::from_file("config.json");
 
   Q queue;
-  Network<MessageType, Q> net(cfg, queue);
-  net.start_polling();
+  Network<Request, Q> net(cfg, queue);
+  net.start_polling_thread();
 
   while (true) {
-    if (auto msg = queue.consume()) {
-      std::cout << *msg << std::flush;
+    if (auto conn = queue.consume()) {
+      std::cout << conn->req.to_string() << std::flush;
+      conn->fd.write(Response::status200("ok").to_string());
     } else {
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+#include <chrono>
 #include <concepts>
 #include <system_error>
 #include <thread>
@@ -15,12 +17,12 @@ template<
   std::derived_from<Network<RequestType, Q>> NetworkT = Network<RequestType, Q>
 >
 class BaseService {
+  protected:
   ConfigT cfg;
   Q network_queue;
   NetworkT net;
   Logger logger;
   PathHandler<RequestType> ph;
-
 
   public:
   BaseService(ConfigT _cfg):
@@ -38,33 +40,35 @@ class BaseService {
 class LoggingService: public BaseService<> {
   public:
 
-    STFileLogger logger = STFileLogger::new("test.log");
-    bool work_consume = true;
+    STFileLogger& file_logger = STFileLogger::create("test.log");
+    std::atomic<bool> work_consume{true};
     std::thread work_consumer;
-    
-
 
   LoggingService():
-  BaseService([]()->BaseServiceConfig{ BaseServiceConfig cfg(); cfg.port = 8080; return cfg; }())
-  // fucking lsp needs to kys thsi shit works
+    BaseService<>(BaseServiceConfig())
   {
-    work_consumer = std::thread([&](){
+    net.start_polling_thread();
+    work_consumer = std::thread([this]() {
       while (work_consume) {
         log_work_queue();
       }
     });
+  }
 
+  ~LoggingService() {
+    work_consume = false;
+    if (work_consumer.joinable()) work_consumer.join();
   }
 
   void log_work_queue() {
-    Connection<RequestType> connection = network_queue.consume().value();
-    Request& req = connection.req;
-    Fd& fd = connection.fd;
+    auto item = network_queue.consume();
+    if (!item) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      return;
+    }
 
-    logger.log(req.path, req.body);
-
-    fd.write("test response iglol");
-    fd.~Fd(); 
+    file_logger.log("{} {}", item->req.path(), item->req.body());
+    item->fd.write(Response::status200("ok").to_string());
   }
 
 };
