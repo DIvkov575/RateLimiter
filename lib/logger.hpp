@@ -19,6 +19,10 @@ class Logger {
 
 class CoutLogger: public Logger {
   public:
+  template<typename T>
+  static CoutLogger create(T) {
+    return create();
+  }
   static CoutLogger create() {
     return CoutLogger();
   }
@@ -37,6 +41,9 @@ class STFileLogger: public Logger {
   public:
     explicit STFileLogger(const std::string& path): out(path) {}
 
+    static STFileLogger& create() {
+      return create("default.log");
+    }
     static STFileLogger& create(const std::string& path) {
       return loggers.try_emplace(path, path).first->second;
     }

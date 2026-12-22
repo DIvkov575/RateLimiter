@@ -7,7 +7,6 @@
 int main() {
   PubsubConfig cfg;
   cfg.kte.emplace("", Endpoint("0.0.0.0:8080"));
-  std::cout << cfg.kte.size() << std::endl;
 
   std::atomic<bool> run_server = true;
 
@@ -21,6 +20,7 @@ int main() {
   };
 
   std::thread t2(server_code);
+  std::this_thread::sleep_for(1s);
   std::thread t1(client_code);
   if (t1.joinable()) t1.join();
   run_server.store(false);

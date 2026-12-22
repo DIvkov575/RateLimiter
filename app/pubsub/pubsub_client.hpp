@@ -134,7 +134,7 @@ class Client {
 
 template<
   std::derived_from<Clock> ClockT = SystemClock,
-  std::derived_from<Logger> LoggerT = CoutLogger,
+  std::derived_from<Logger> LoggerT = STFileLogger,
   typename T = std::string,
   std::derived_from<Config> ConfigT = PubsubConfig
 >
@@ -154,7 +154,7 @@ class ProducerClient:
         message,
         std::pair{"Order_key", order_key}
     );
-    LoggerT logger = LoggerT::create();
+    auto&& logger = LoggerT::create();
     logger.log("{}", res);
     
   }
