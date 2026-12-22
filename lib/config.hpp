@@ -9,11 +9,11 @@
 #include <unordered_map>
 
 #include "json.hpp"
+#include "net/endpoint.hpp"
 
 
 class Config {
   public:
-  // std::unordered_map<std::string,std::string> properties;
   json::Value raw;
 
   Config() = default;
@@ -32,12 +32,12 @@ class Config {
 
 class BaseServiceConfig: public Config {
   public:
-  uint16_t port = 8080;
+  Endpoint ep = Endpoint("0.0.0.0:8080");
 
   BaseServiceConfig() = default;
   BaseServiceConfig(json::Value&& js) {
     raw = std::move(js);
-    if (raw.contains("port")) port = static_cast<uint16_t>(raw["port"].as<double>());
+    if (raw.contains("port")) ep.port = static_cast<uint16_t>(raw["port"].as<double>());
   }
 
   static BaseServiceConfig from_file(const std::string& path) {

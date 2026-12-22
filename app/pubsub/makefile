@@ -3,7 +3,7 @@ CXXFLAGS := -std=c++23 -Wall -Wextra -O2 -Ilib -pthread
 LDFLAGS := -pthread
 
 ifdef DEBUG
-	CXXFLAGS += -DDEBUG -g -O0
+	CXXFLAGS += -DDEBUG -g -O0 -fno-omit-frame-pointer
 endif
 
 TESTS := single_node

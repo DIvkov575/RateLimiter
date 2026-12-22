@@ -59,6 +59,19 @@ class Client {
   ConfigT config;
 
   Client(): config(Config::from_file("config.json")) {}
+  Client(ConfigT _cfg): config(_cfg) {}
+
+
+  Endpoint shard_to_endpoint(std::string key) {
+    if (this->config.kte.size() == 0) { throw std::runtime_error("config missing worker endpoints");}
+
+    auto it = this->config.kte.find(key);
+    if (it == this->config.kte.end()) {
+      return this->config.kte.begin()->second;
+    } else {
+      return it->second;
+    }
+  }
 
 
   static inline Fd connect_to_endpoint(const Endpoint& ep) {
@@ -83,7 +96,7 @@ class Client {
   }
 
   template<typename... Headers>
-  void send(
+  Response send(
      const Endpoint& ep,
      const std::string& uri,
      const std::string& body,
@@ -93,8 +106,9 @@ class Client {
       .set_method(method::POST{})
       .set_uri(uri)
       .set_header("Host", ep.host)
+      .set_headers(std::forward<Headers>(headers)...)
       .set_body(body)
-      .build()
+      .force_build()
       .to_string();
 
     std::string_view data(req);
@@ -112,32 +126,40 @@ class Client {
 
     // todo:
     // - wait and recieve and parse response
+    return Response::status200();
   }
 
 };
 
 
-// template<
-//   std::derived_from<Clock> ClockT = SystemClock,
-//   typename Orderby_key_T = std::string,
-//   typename T = std::string
-// >
-// class Producer: 
-//   public Client<ClockT, PubsubConfig<Orderby_key_T>> 
-// {
-//   public:
-//   Producer() = default;
-//   void publish(const std::string& message, const Orderby_key_T& order_key) {
-//     Endpoint ep = this->config.kte[order_key];
-//     Response res = send(
-//         ep,
-//         "pubsub/publish/"
-//         "test message",
-//         {"Order_key", to_string(order_key)}
-//     );
-//   }
-// };
-//
+template<
+  std::derived_from<Clock> ClockT = SystemClock,
+  std::derived_from<Logger> LoggerT = CoutLogger,
+  typename T = std::string,
+  std::derived_from<Config> ConfigT = PubsubConfig
+>
+class ProducerClient: 
+  public Client<ClockT, ConfigT>
+{
+  public:
+  ProducerClient(ConfigT _cfg): Client<ClockT, ConfigT>(_cfg) {}
+
+  void publish(const std::string& message) { publish(message, std::string{}); }
+  void publish(const std::string& message, const std::string& order_key) {
+
+    Endpoint ep = this->shard_to_endpoint(order_key);
+    Response res = this->send(
+        ep,
+        "pubsub/publish/",
+        message,
+        std::pair{"Order_key", order_key}
+    );
+    LoggerT logger = LoggerT::create();
+    logger.log("{}", res);
+    
+  }
+};
+
 
 // template<
 //   std::derived_from<Clock> ClockT = SystemClock,

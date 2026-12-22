@@ -47,7 +47,7 @@ class PathHandler {
     }
 
     // TODO: it might be good to indicate which hadnler/path was matched
-    std::expected<F, std::string> get(std::string path, msgT msg) {
+    std::expected<F, std::string> get(std::string path) {
       Node& cur = *root;
       
       for (auto piece: path | std::views::split('/')) {

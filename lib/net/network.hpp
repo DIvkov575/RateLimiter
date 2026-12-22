@@ -20,23 +20,7 @@
 
 #include "../../lib.hpp"
 
-class Endpoint {
-  public:
-  std::string host;
-  uint16_t port;
-
-  Endpoint(std::string str) {
-    size_t c = str.find(":");
-    host = str.substr(0,c);
-    port = stoi(str.substr(c+1));
-  }
-
-  std::string to_string() {
-    return host + ":" + std::to_string(port);
-  }
-
-};
-
+#include "endpoint.hpp"
 
 // add validation to ensure T is a superclass of Request
 template<typename T, std::derived_from<myqueue::Queue<Connection<T>>> Qtype, typename Log = CoutLogger>
@@ -87,7 +71,7 @@ class Network {
     hints.ai_family   = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags    = AI_PASSIVE;
-    int rc = getaddrinfo(nullptr, std::to_string(cfg.port).c_str(), &hints, &res);
+    int rc = getaddrinfo(nullptr, std::to_string(cfg.ep.port).c_str(), &hints, &res);
     if (rc != 0) {
       logger.log("getaddrinfo: {}", gai_strerror(rc));
       return 1;
@@ -112,7 +96,7 @@ class Network {
 
     fds.push_back({lds.get(), POLLIN, 0});
 
-    logger.log("listening on port {}", cfg.port);
+    logger.log("listening on port {}", cfg.ep.port);
     return 0;
   }
 

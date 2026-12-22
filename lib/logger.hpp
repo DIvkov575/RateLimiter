@@ -2,7 +2,6 @@
 
 #include <format>
 #include <fstream>
-#include <memory>
 #include <string>
 #include <iostream>
 #include <istream>
@@ -18,27 +17,28 @@ class Logger {
 };
 
 
-class CoutLogger: Logger {
+class CoutLogger: public Logger {
   public:
+  static CoutLogger create() {
+    return CoutLogger();
+  }
+
   template<typename... Args>
   void log(std::format_string<Args...> fmt, Args&&... args) {
     std::cout << std::format(fmt, std::forward<Args>(args)...) << '\n';
   }
 };
 
-
  
-class STFileLogger: Logger {
-  static inline std::unordered_map<std::string, std::shared_ptr<STFileLogger>> loggers;
+class STFileLogger: public Logger {
+  static inline std::unordered_map<std::string, STFileLogger> loggers;
   std::ofstream out;
 
-  explicit STFileLogger(const std::string& path): out(path) {}
-
   public:
+    explicit STFileLogger(const std::string& path): out(path) {}
+
     static STFileLogger& create(const std::string& path) {
-      auto& slot = loggers[path];
-      if (!slot) slot = std::shared_ptr<STFileLogger>(new STFileLogger(path));
-      return *slot;
+      return loggers.try_emplace(path, path).first->second;
     }
 
     template<typename... Args>
@@ -47,7 +47,7 @@ class STFileLogger: Logger {
     }
 
 };
-class MTFileLogger: Logger {
+class MTFileLogger: public Logger {
   public:
     std::ofstream out;
     std::mutex mtx;

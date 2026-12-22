@@ -13,7 +13,6 @@
 #include <unordered_map>
 #include <variant>
 
-#include "http_response.hpp"
 
 namespace method {
   struct POST {};
@@ -138,6 +137,11 @@ class RequestFactory {
     body_ = std::move(body);
     return *this;
   }
+  template<typename... Headers>
+  RequestFactory set_headers(Headers... headers) {
+    ((headers_[std::move(headers.first)] = std::move(headers.second)), ...);
+    return *this;
+  }
   RequestFactory set_header(std::string key, std::string value) {
     headers_[std::move(key)] = std::move(value);
     return *this;
@@ -209,11 +213,48 @@ class RequestFactory {
 
   bool complete() const { return section_ == DONE; }
 
-  Request build() {
-    if (!complete()) throw std::logic_error("RequestFactory::build before complete");
+  Request force_build() {
     Request r(std::move(method_), std::move(request_uri_), std::move(headers_), std::move(body_),
               std::move(http_version_));
     *this = RequestFactory{};
     return r;
+  }
+  Request build() {
+    if (!complete()) throw std::logic_error("RequestFactory::build before complete");
+    return force_build();
+  }
+};
+
+
+class Response {
+  int status;
+  std::string reason;
+  std::map<std::string, std::string> headers;
+  std::string body;
+
+ public:
+  Response(int _status, std::string _reason, std::string _body = "")
+      : status(_status), reason(std::move(_reason)), body(std::move(_body)) {}
+
+  static Response status200(std::string body = "") { return {200, "OK", std::move(body)}; }
+  static Response status404() { return {404, "Not Found"}; }
+  static Response status429() { return {429, "Too Many Requests"}; }
+
+  void set_header(std::string k, std::string v) { headers[std::move(k)] = std::move(v); }
+
+  std::string to_string() const {
+    std::string out = "HTTP/1.0 " + std::to_string(status) + " " + reason + "\r\n";
+    for (const auto& [k, v] : headers) out += k + ": " + v + "\r\n";
+    out += "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n";
+    out += body;
+    return out;
+  }
+};
+
+
+template<>
+struct std::formatter<Response> : std::formatter<std::string> {
+  auto format(const Response& r, auto& ctx) const {
+    return std::formatter<std::string>::format(r.to_string(), ctx);
   }
 };
